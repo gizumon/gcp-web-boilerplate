@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "env": {
+    "ENABLE_LSP_TOOLS": "1"
+  },
+  "permissions": {
+    "allow": [
+      "Read",
+      "Write",
+      "Edit",
+      "WebSearch",
+      "Glob",
+      "Grep",
+      "Skill",
+      "Bash(go vet:*)",
+      "Bash(go test:*)",
+      "Bash(pnpm build:*)",
+      "Bash(pnpm check-types:*)",
+      "Bash(pnpm lint:*)",
+      "Bash(pnpm format:*)",
+      "Bash(terraform validate:*)",
+      "Bash(terraform fmt:*)",
+      "Bash(terraform state show:*)",
+      "Bash(terraform state list:*)",
+      "Bash(tflint:*)",
+      "mcp__ide__getDiagnostics",
+      "mcp__github__list_issues",
+      "mcp__github__list_workflow_runs",
+      "mcp__github__get_job_logs",
+      "mcp__github__get_pull_request_status",
+      "mcp__github__list_workflows",
+      "mcp__mcp-atlassian__jira_get_issue"
+    ],
+    "deny": [
+      "Bash(git reset:*)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./secrets/**)"
+    ],
+    "ask": [
+      "Bash(rm:*)",
+      "Bash(rmdir:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(curl:*)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-tf.py\"",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "terraform@claude-plugins-official": true,
+    "terraform-code-generation@hashicorp": true,
+    "terraform-module-generation@hashicorp": true,
+    "terraform-ls@claude-code-lsps": true,
+    "yaml-language-server@claude-code-lsps": true
+  },
+  "extraKnownMarketplaces": {
+    "claude-code-lsps": {
+      "source": {
+        "source": "github",
+        "repo": "boostvolt/claude-code-lsps"
+      }
+    }
+  }
+}

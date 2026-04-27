@@ -1,0 +1,43 @@
+# Terraform
+**/.terraform/
+**/.terraform.lock.hcl
+**/.tflint/
+**/terraform.tfvars
+**/terraform.tfstate
+**/terraform.tfstate.backup
+**/*.tfplan
+**/*.tfplan.json
+**/override.tf
+**/override.tf.json
+**/*_override.tf
+**/*_override.tf.json
+
+# Secrets & credentials
+*.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+!package.json
+!tsconfig.json
+!*.example.json
+
+# GCP service account keys
+*-key.json
+service-account*.json
+gcp-credentials*.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs
+*.log
+logs/

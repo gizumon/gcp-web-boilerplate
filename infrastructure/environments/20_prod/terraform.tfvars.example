@@ -1,0 +1,25 @@
+# cp terraform.tfvars.example terraform.tfvars
+# project_id / service_name / region は _global-settings/settings.tf で定義済み
+
+container_image = "asia-northeast1-docker.pkg.dev/your-project/myapp-docker/myapp:latest"
+
+health_check_path = "/health"
+custom_domain     = "example.com"  # Your production domain
+
+env_vars = {
+  APP_ENV   = "production"
+  LOG_LEVEL = "info"
+}
+
+# Secret Manager references
+# secret_env_vars = {
+#   DATABASE_URL = {
+#     secret_name = "prod-database-url"
+#     version     = "latest"
+#   }
+# }
+
+# notification_channels = [
+#   "projects/your-project/notificationChannels/1234567890"
+# ]
+notification_channels = []

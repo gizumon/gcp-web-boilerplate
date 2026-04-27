@@ -1,0 +1,146 @@
+name: Deploy to Cloud Run
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        default: "stg"
+        type: choice
+        options:
+          - stg
+          - prod
+
+env:
+  REGION: ${{ vars.GCP_REGION }}
+
+jobs:
+  # ----------------------------------------------------------------
+  # Staging: main ブランチへの push またはデプロイ手動実行(stg)
+  # ----------------------------------------------------------------
+  deploy-stg:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    if: |
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'stg')
+    environment: stg
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
+
+      - name: Build and push Docker image
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          SHA: ${{ github.sha }}
+        run: |
+          IMAGE=${{ env.REGION }}-docker.pkg.dev/${PROJECT_ID}/${{ vars.SERVICE_NAME }}-docker/${{ vars.SERVICE_NAME }}
+          docker build --platform linux/amd64 \
+            -t ${IMAGE}:stg-${SHA} \
+            -t ${IMAGE}:stg-latest \
+            .
+          docker push ${IMAGE}:stg-${SHA}
+          docker push ${IMAGE}:stg-latest
+
+      - name: Deploy to Cloud Run (stg)
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          SHA: ${{ github.sha }}
+        run: |
+          IMAGE=${{ env.REGION }}-docker.pkg.dev/${PROJECT_ID}/${{ vars.SERVICE_NAME }}-docker/${{ vars.SERVICE_NAME }}:stg-${SHA}
+          gcloud run deploy ${{ vars.SERVICE_NAME }}-stg \
+            --image ${IMAGE} \
+            --region ${{ env.REGION }} \
+            --project ${PROJECT_ID}
+
+      - name: Show service URL
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          echo "Deployed: $(gcloud run services describe ${{ vars.SERVICE_NAME }}-stg --region=${{ env.REGION }} --project=${PROJECT_ID} --format='value(status.url)')"
+
+  # ----------------------------------------------------------------
+  # Production: v* タグ push またはデプロイ手動実行(prod)
+  # ----------------------------------------------------------------
+  deploy-prod:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    if: |
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'prod')
+    environment: prod
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve image tag
+        id: tag
+        run: |
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            echo "tag=${{ github.ref_name }}" >> $GITHUB_OUTPUT
+          else
+            # workflow_dispatch: use latest tag, fallback to SHA
+            git fetch --tags --quiet
+            TAG=$(git tag --sort=-creatordate | grep '^v' | head -1)
+            echo "tag=${TAG:-${{ github.sha }}}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
+
+      - name: Build and push Docker image
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          IMAGE=${{ env.REGION }}-docker.pkg.dev/${PROJECT_ID}/${{ vars.SERVICE_NAME }}-docker/${{ vars.SERVICE_NAME }}
+          docker build --platform linux/amd64 \
+            -t ${IMAGE}:${TAG} \
+            -t ${IMAGE}:latest \
+            .
+          docker push ${IMAGE}:${TAG}
+          docker push ${IMAGE}:latest
+
+      - name: Deploy to Cloud Run (prod)
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          IMAGE=${{ env.REGION }}-docker.pkg.dev/${PROJECT_ID}/${{ vars.SERVICE_NAME }}-docker/${{ vars.SERVICE_NAME }}:${TAG}
+          gcloud run deploy ${{ vars.SERVICE_NAME }}-prod \
+            --image ${IMAGE} \
+            --region ${{ env.REGION }} \
+            --project ${PROJECT_ID}
+
+      - name: Show service URL
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          echo "Deployed: $(gcloud run services describe ${{ vars.SERVICE_NAME }}-prod --region=${{ env.REGION }} --project=${PROJECT_ID} --format='value(status.url)')"
